@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# CSV Format:
+# CSV format after removing the optional Status column following Operation Date:
 #   0: "Operation Date"  # For example, "2022-06-05T00:39:14.007Z"
 #   1: "Currency Ticker"
 #   2: "Operation Type"
@@ -87,13 +87,18 @@ class InputPlugin(AbstractInputPlugin):
         with open(self.__csv_file, encoding="utf-8") as csv_file:
             lines = reader(csv_file, delimiter=self.__DELIMITER)
             header_found: bool = False
+            has_status: bool = False
             for line in lines:
                 raw_data: str = self.__DELIMITER.join(line)
                 if not header_found:
                     # Skip header line
                     header_found = True
+                    has_status = len(line) > 1 and line[1].strip() == "Status"
                     self.__logger.debug("Header: %s", raw_data)
                     continue
+                # Normalize newer exports only after preserving the original row.
+                if has_status:
+                    del line[1]
                 timestamp: str = line[self.__TIMESTAMP_INDEX]
                 timestamp_value: datetime = dateutil.parser.isoparse(timestamp)  # For example, "2022-06-05T00:39:14.007Z"
                 self.__logger.debug("Transaction: %s", raw_data)
